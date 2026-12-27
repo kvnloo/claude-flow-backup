@@ -40,6 +40,7 @@ import { scanSettingsForRisk, formatRiskFindingsAsWarnings, RISKY_SETTINGS_HINT,
 import { applyRiskyMode, checkInitTrust, checkRiskySettings, type RiskySettingsGate } from './risky-settings-gate.js';
 import { AUTO_MEMORY_HOOK_TIMEOUT_S, GIT_ROOT_STATUSLINE_CMD, helperHookCommand, helperScopeFor, helperStatusLineCommand, isRufloHelperCommand, pinToUserHelpers } from './helper-commands.js';
 import { beginInstallRecording, endInstallRecording, recordCreatedConfigFile, recordInstalledFile } from './install-manifest.js';
+import { resetOrphanedAnchorMirror } from '../services/policy-ledger-anchor.js';
 
 /**
  * #5270: run `fn` while every file the executor writes into `targetDir` is
@@ -270,6 +271,13 @@ async function runInit(options: InitOptions): Promise<InitResult> {
   try {
     // Create directory structure
     await createDirectories(targetDir, options, result);
+    // #5399: clear any orphaned out-of-tree policy anchor mirror from a prior
+    // deleted project at this path when no local policy store exists yet.
+    try {
+      resetOrphanedAnchorMirror(targetDir);
+    } catch {
+      // best-effort: trust home resolution may fail in restricted environments
+    }
 
     // Generate and write settings.json
     if (options.components.settings) {

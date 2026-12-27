@@ -103,6 +103,29 @@ function mirrorPath(projectRoot: string): string {
   return join(policyTrustRoot(), id, ANCHOR_MIRROR_FILE);
 }
 
+/**
+ * Remove an out-of-tree anchor mirror left behind by a deleted/re-created
+ * project at `projectRoot` (#5399). Only clears when neither a policy state
+ * file nor an anchor log exists in `.claude-flow/policy/`, so deleting the
+ * anchor log alone on an existing project cannot reset the mirror.
+ */
+export function resetOrphanedAnchorMirror(projectRoot: string): boolean {
+  const resolvedRoot = resolve(projectRoot);
+  const policyDir = join(resolvedRoot, '.claude-flow', 'policy');
+  if (existsSync(join(policyDir, 'state.json')) || existsSync(anchorLogPath(resolvedRoot))) {
+    return false;
+  }
+  let mirror: string;
+  try {
+    mirror = mirrorPath(resolvedRoot);
+  } catch {
+    return false;
+  }
+  if (!existsSync(mirror)) return false;
+  rmSync(mirror, { force: true });
+  return true;
+}
+
 // Duplicated from policy-runtime.ts's RECEIPT_ARCHIVE_FILE rather than
 // imported, to avoid a circular dependency (policy-runtime.ts imports this
 // module) — same pattern already used by anchorLogPath above.
